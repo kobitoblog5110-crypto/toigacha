@@ -1,0 +1,499 @@
+<!-- File: index.html -->
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>問いガチャ - 宇宙系（星）</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: 'Hiragino Sans', 'Yu Gothic', sans-serif;
+    background: #000; color: #fff; user-select: none;
+    touch-action: none;
+  }
+  #stars, #stars2, #stars3 {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 0;
+  }
+  #app {
+    position: relative; width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1;
+  }
+  .screen {
+    position: absolute; width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px; opacity: 0; pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+  .screen.active { opacity: 1; pointer-events: auto; }
+
+  /* タイトル画面 */
+  .title-main {
+    font-size: clamp(2rem, 8vw, 4rem); font-weight: bold;
+    background: linear-gradient(45deg, #fff, #a0d8ff, #fff, #ffd9a0);
+    background-size: 300% 300%;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: gradientShift 4s ease infinite;
+    text-align: center; margin-bottom: 10px;
+    text-shadow: 0 0 30px rgba(160, 216, 255, 0.5);
+  }
+  .title-sub {
+    font-size: clamp(0.9rem, 3vw, 1.2rem);
+    color: #a0d8ff; margin-bottom: 50px; letter-spacing: 0.2em;
+    animation: fadeInOut 3s ease infinite;
+  }
+  @keyframes gradientShift {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+  @keyframes fadeInOut {
+    0%, 100% { opacity: 0.6; } 50% { opacity: 1; }
+  }
+
+  /* ガチャマシン */
+  .gacha-container {
+    position: relative; width: min(85vw, 320px); height: min(85vw, 320px);
+    margin-bottom: 30px; cursor: grab;
+  }
+  .gacha-container:active { cursor: grabbing; }
+  .gacha-machine {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #4a3f7a, #1a1240 70%, #0a0520);
+    box-shadow:
+      0 0 60px rgba(120, 100, 220, 0.6),
+      inset 0 0 40px rgba(255, 255, 255, 0.1),
+      inset -10px -10px 30px rgba(0, 0, 0, 0.5);
+    transition: transform 0.1s ease;
+  }
+  .gacha-inner {
+    position: absolute; top: 15%; left: 15%; width: 70%; height: 70%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,0.15), rgba(255,255,255,0.02));
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+  }
+  .gacha-ball {
+    position: absolute; width: 18%; height: 18%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #fff, #ffd9a0 40%, #ff8c42);
+    box-shadow: 0 0 15px rgba(255, 200, 100, 0.8);
+  }
+  .gacha-ball:nth-child(1) { top: 20%; left: 30%; }
+  .gacha-ball:nth-child(2) { top: 50%; left: 60%; background: radial-gradient(circle at 30% 30%, #fff, #a0d8ff 40%, #4a90e2); box-shadow: 0 0 15px rgba(100, 180, 255, 0.8); }
+  .gacha-ball:nth-child(3) { top: 65%; left: 25%; background: radial-gradient(circle at 30% 30%, #fff, #ffa0e0 40%, #c042a0); box-shadow: 0 0 15px rgba(255, 150, 220, 0.8); }
+  .gacha-ball:nth-child(4) { top: 30%; left: 60%; background: radial-gradient(circle at 30% 30%, #fff, #d0ffa0 40%, #70c042); box-shadow: 0 0 15px rgba(180, 255, 130, 0.8); }
+  .gacha-handle {
+    position: absolute; bottom: -5%; left: 50%; transform: translateX(-50%);
+    width: 30%; height: 30%; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #ffd700, #b8860b);
+    box-shadow: 0 0 20px rgba(255, 215, 0, 0.6), inset -5px -5px 10px rgba(0,0,0,0.4);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem;
+  }
+  .swipe-hint {
+    color: #a0d8ff; font-size: 0.9rem; letter-spacing: 0.1em;
+    animation: pulse 2s ease infinite;
+    text-align: center;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.5; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.05); }
+  }
+  .gacha-spinning .gacha-machine { animation: spinMachine 0.6s linear infinite; }
+  .gacha-spinning .gacha-inner { animation: spinInner 0.4s linear infinite reverse; }
+  @keyframes spinMachine { to { transform: rotate(360deg); } }
+  @keyframes spinInner { to { transform: rotate(360deg); } }
+
+  /* 結果画面 */
+  .result-card {
+    background: linear-gradient(135deg, rgba(74, 63, 122, 0.4), rgba(26, 18, 64, 0.6));
+    border: 2px solid rgba(160, 216, 255, 0.5);
+    border-radius: 20px; padding: 40px 30px;
+    max-width: 90%; width: 500px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 0 40px rgba(120, 100, 220, 0.4);
+    text-align: center;
+    animation: cardAppear 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes cardAppear {
+    0% { transform: scale(0) rotate(-180deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+  .result-label {
+    color: #ffd700; font-size: 0.9rem; letter-spacing: 0.3em;
+    margin-bottom: 20px; opacity: 0; animation: fadeIn 0.5s 0.5s forwards;
+  }
+  .result-question {
+    font-size: clamp(1.2rem, 4vw, 1.8rem); line-height: 1.6;
+    color: #fff; margin-bottom: 30px; min-height: 100px;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; animation: fadeIn 0.8s 0.8s forwards;
+  }
+  @keyframes fadeIn { to { opacity: 1; } }
+  .button-group {
+    display: flex; flex-direction: column; gap: 12px;
+    opacity: 0; animation: fadeIn 0.5s 1.3s forwards;
+  }
+  .btn {
+    padding: 14px 24px; font-size: 1rem; border: none;
+    border-radius: 50px; cursor: pointer; font-weight: bold;
+    letter-spacing: 0.1em; transition: all 0.3s ease;
+    font-family: inherit;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #4a90e2, #a0d8ff);
+    color: #fff; box-shadow: 0 4px 20px rgba(74, 144, 226, 0.5);
+  }
+  .btn-secondary {
+    background: rgba(255, 255, 255, 0.1); color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 25px rgba(74, 144, 226, 0.7); }
+  .btn:active { transform: translateY(0); }
+
+  /* スタートボタン */
+  .start-btn {
+    padding: 18px 50px;
+    font-size: 1.2rem; font-weight: bold; letter-spacing: 0.2em;
+    background: linear-gradient(135deg, #ffd700, #ff8c42);
+    color: #fff; border: none; border-radius: 50px;
+    cursor: pointer; font-family: inherit;
+    box-shadow: 0 0 30px rgba(255, 200, 100, 0.6);
+    animation: glow 2s ease infinite;
+  }
+  @keyframes glow {
+    0%, 100% { box-shadow: 0 0 30px rgba(255, 200, 100, 0.6); }
+    50% { box-shadow: 0 0 50px rgba(255, 200, 100, 1); }
+  }
+  .start-btn:hover { transform: scale(1.05); }
+
+  /* パーティクル */
+  .particle {
+    position: fixed; pointer-events: none; z-index: 100;
+    border-radius: 50%;
+  }
+
+  /* シューティングスター */
+  .shooting-star {
+    position: fixed; width: 2px; height: 2px;
+    background: #fff; border-radius: 50%;
+    box-shadow: 0 0 10px #fff, 0 0 20px #a0d8ff;
+    pointer-events: none; z-index: 2;
+  }
+  .shooting-star::after {
+    content: ''; position: absolute; top: 0; left: 0;
+    width: 80px; height: 1px;
+    background: linear-gradient(90deg, #fff, transparent);
+    transform-origin: left center;
+  }
+
+  .empty-msg {
+    color: #ffa0e0; font-size: 1rem; margin-top: 20px; text-align: center;
+    line-height: 1.8;
+  }
+  .empty-msg a { color: #a0d8ff; }
+</style>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+
+<div id="app">
+  <!-- タイトル画面 -->
+  <div class="screen active" id="screen-title">
+    <h1 class="title-main">問いガチャ</h1>
+    <p class="title-sub">― 宇宙系（星）―</p>
+    <button class="start-btn" id="btn-start">START</button>
+    <p class="empty-msg" id="empty-msg" style="display:none;">
+      まだ問いが登録されていません<br>管理者の登録をお待ちください
+    </p>
+  </div>
+
+  <!-- ガチャ画面 -->
+  <div class="screen" id="screen-gacha">
+    <div class="gacha-container" id="gacha">
+      <div class="gacha-machine"></div>
+      <div class="gacha-inner">
+        <div class="gacha-ball"></div>
+        <div class="gacha-ball"></div>
+        <div class="gacha-ball"></div>
+        <div class="gacha-ball"></div>
+      </div>
+      <div class="gacha-handle">🌟</div>
+    </div>
+    <p class="swipe-hint">指でグルグル回してね 🌀</p>
+  </div>
+
+  <!-- 結果画面 -->
+  <div class="screen" id="screen-result">
+    <div class="result-card">
+      <div class="result-label">― あなたへの問い ―</div>
+      <div class="result-question" id="result-text"></div>
+      <div class="button-group">
+        <button class="btn btn-primary" id="btn-again">もういちど回す</button>
+        <button class="btn btn-secondary" id="btn-back">タイトルに戻る</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // ===== 星空背景 =====
+  const canvas = document.getElementById('stars');
+  const ctx = canvas.getContext('2d');
+  let stars = [];
+  let W, H;
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+    stars = [];
+    const count = Math.floor((W * H) / 4000);
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.5 + 0.3,
+        a: Math.random(),
+        s: Math.random() * 0.02 + 0.005,
+        c: Math.random() > 0.8 ? '#a0d8ff' : (Math.random() > 0.5 ? '#ffd9a0' : '#ffffff')
+      });
+    }
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function drawStars() {
+    ctx.clearRect(0, 0, W, H);
+    stars.forEach(s => {
+      s.a += s.s;
+      const alpha = (Math.sin(s.a) + 1) / 2;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = s.c;
+      ctx.globalAlpha = alpha * 0.9;
+      ctx.shadowBlur = 8;
+      ctx.shadowColor = s.c;
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    requestAnimationFrame(drawStars);
+  }
+  drawStars();
+
+  // ===== シューティングスター =====
+  function shootStar() {
+    const star = document.createElement('div');
+    star.className = 'shooting-star';
+    const startX = Math.random() * window.innerWidth;
+    const startY = -50;
+    star.style.left = startX + 'px';
+    star.style.top = startY + 'px';
+    document.body.appendChild(star);
+    const duration = 1500 + Math.random() * 1000;
+    const angle = 30 + Math.random() * 30;
+    const distance = window.innerHeight + 200;
+    const dx = Math.sin(angle * Math.PI / 180) * distance;
+    const dy = Math.cos(angle * Math.PI / 180) * distance;
+    star.animate([
+      { transform: 'translate(0, 0)', opacity: 1 },
+      { transform: `translate(${dx}px, ${dy}px)`, opacity: 0 }
+    ], { duration: duration, easing: 'ease-out' }).onfinish = () => star.remove();
+  }
+  setInterval(() => { if (Math.random() > 0.5) shootStar(); }, 3000);
+
+  // ===== 問いデータ取得 =====
+  const STORAGE_KEY = 'toi_gacha_questions_v1';
+  const DEFAULT_QUESTIONS = [
+    'もし星に名前を付けられるとしたら、どんな名前にする？',
+    '宇宙の果てには何があると思う？',
+    'タイムマシンがあったら、いつの時代の星空を見に行きたい？',
+    'もし他の惑星に住めるとしたら、どんな星に住みたい？',
+    '夜空を見上げて、いちばん心が動いた瞬間はいつ？'
+  ];
+
+  function getQuestions() {
+    try {
+      const data = localStorage.getItem(STORAGE_KEY);
+      if (data) {
+        const parsed = JSON.parse(data);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return DEFAULT_QUESTIONS;
+  }
+
+  // ===== 画面切り替え =====
+  const screens = {
+    title: document.getElementById('screen-title'),
+    gacha: document.getElementById('screen-gacha'),
+    result: document.getElementById('screen-result')
+  };
+  function showScreen(name) {
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+
+  // ===== タイトル画面 =====
+  document.getElementById('btn-start').addEventListener('click', () => {
+    const qs = getQuestions();
+    if (qs.length === 0) {
+      document.getElementById('empty-msg').style.display = 'block';
+      return;
+    }
+    showScreen('gacha');
+    spinning = false;
+    rotation = 0;
+  });
+
+  // ===== ガチャ操作（スワイプで回す） =====
+  const gacha = document.getElementById('gacha');
+  let isDragging = false;
+  let lastAngle = 0;
+  let totalRotation = 0;
+  let rotation = 0;
+  let spinning = false;
+
+  function getAngle(x, y) {
+    const rect = gacha.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    return Math.atan2(y - cy, x - cx) * 180 / Math.PI;
+  }
+
+  function startDrag(x, y) {
+    if (spinning) return;
+    isDragging = true;
+    lastAngle = getAngle(x, y);
+    totalRotation = 0;
+  }
+
+  function moveDrag(x, y) {
+    if (!isDragging || spinning) return;
+    const a = getAngle(x, y);
+    let diff = a - lastAngle;
+    if (diff > 180) diff -= 360;
+    if (diff < -180) diff += 360;
+    rotation += diff;
+    totalRotation += Math.abs(diff);
+    lastAngle = a;
+    gacha.style.transform = `rotate(${rotation}deg)`;
+    if (totalRotation > 360) {
+      triggerSpin();
+    }
+  }
+
+  function endDrag() { isDragging = false; }
+
+  gacha.addEventListener('mousedown', e => { e.preventDefault(); startDrag(e.clientX, e.clientY); });
+  window.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
+  window.addEventListener('mouseup', endDrag);
+  gacha.addEventListener('touchstart', e => { e.preventDefault(); const t = e.touches[0]; startDrag(t.clientX, t.clientY); }, { passive: false });
+  window.addEventListener('touchmove', e => { if (isDragging) { e.preventDefault(); const t = e.touches[0]; moveDrag(t.clientX, t.clientY); } }, { passive: false });
+  window.addEventListener('touchend', endDrag);
+
+  // ===== ガチャ演出 =====
+  function triggerSpin() {
+    if (spinning) return;
+    spinning = true;
+    isDragging = false;
+    gacha.classList.add('gacha-spinning');
+    gacha.style.transform = '';
+    burstParticles();
+    setTimeout(() => {
+      gacha.classList.remove('gacha-spinning');
+      showResult();
+    }, 1800);
+  }
+
+  function burstParticles() {
+    const colors = ['#ffd700', '#a0d8ff', '#ffa0e0', '#d0ffa0', '#ffffff'];
+    const rect = gacha.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    for (let i = 0; i < 40; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const size = Math.random() * 8 + 3;
+      p.style.width = size + 'px';
+      p.style.height = size + 'px';
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      p.style.background = color;
+      p.style.boxShadow = `0 0 10px ${color}`;
+      p.style.left = cx + 'px';
+      p.style.top = cy + 'px';
+      document.body.appendChild(p);
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 100 + Math.random() * 200;
+      p.animate([
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${Math.cos(angle) * dist}px), calc(-50% + ${Math.sin(angle) * dist}px)) scale(0)`, opacity: 0 }
+      ], { duration: 1500, easing: 'cubic-bezier(0.2, 0.8, 0.4, 1)' }).onfinish = () => p.remove();
+    }
+  }
+
+  function showResult() {
+    const qs = getQuestions();
+    const q = qs[Math.floor(Math.random() * qs.length)];
+    document.getElementById('result-text').textContent = q;
+    showScreen('result');
+    // 結果表示時にもパーティクル
+    setTimeout(() => {
+      const card = document.querySelector('.result-card');
+      const rect = card.getBoundingClientRect();
+      sprinkleStars(rect.left + rect.width / 2, rect.top + 50);
+    }, 600);
+  }
+
+  function sprinkleStars(cx, cy) {
+    for (let i = 0; i < 20; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      p.textContent = '✨';
+      p.style.fontSize = (Math.random() * 15 + 10) + 'px';
+      p.style.background = 'transparent';
+      p.style.left = cx + 'px';
+      p.style.top = cy + 'px';
+      p.style.color = '#ffd700';
+      document.body.appendChild(p);
+      const dx = (Math.random() - 0.5) * 400;
+      const dy = (Math.random() - 0.5) * 200;
+      p.animate([
+        { transform: 'translate(-50%, -50%) scale(0) rotate(0deg)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.5) rotate(360deg)`, opacity: 0 }
+      ], { duration: 2000, easing: 'ease-out' }).onfinish = () => p.remove();
+    }
+  }
+
+  // ===== 結果画面のボタン =====
+  document.getElementById('btn-again').addEventListener('click', () => {
+    showScreen('gacha');
+    spinning = false;
+    rotation = 0;
+    totalRotation = 0;
+    gacha.style.transform = '';
+  });
+  document.getElementById('btn-back').addEventListener('click', () => {
+    showScreen('title');
+    spinning = false;
+    rotation = 0;
+  });
+
+  // 初期チェック
+  if (getQuestions().length === 0) {
+    document.getElementById('empty-msg').style.display = 'block';
+  }
+})();
+</script>
+
+</body>
+</html>

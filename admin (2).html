@@ -1,0 +1,357 @@
+<!-- File: admin.html -->
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>問いガチャ - 管理画面</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Hiragino Sans', 'Yu Gothic', sans-serif;
+    background: linear-gradient(135deg, #0a0520, #1a1240, #2a1a5a);
+    min-height: 100vh; color: #fff; padding: 20px;
+  }
+  .container { max-width: 800px; margin: 0 auto; }
+  h1 {
+    text-align: center; font-size: 2rem; margin-bottom: 10px;
+    background: linear-gradient(45deg, #fff, #a0d8ff);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle { text-align: center; color: #a0d8ff; margin-bottom: 30px; font-size: 0.9rem; }
+
+  .login-box, .admin-box {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(160, 216, 255, 0.3);
+    border-radius: 16px; padding: 30px; backdrop-filter: blur(10px);
+    margin-bottom: 20px;
+  }
+  .form-group { margin-bottom: 20px; }
+  label { display: block; margin-bottom: 8px; color: #a0d8ff; font-size: 0.9rem; }
+  input[type="password"], input[type="text"], textarea {
+    width: 100%; padding: 12px 16px; border-radius: 8px;
+    border: 1px solid rgba(160, 216, 255, 0.3);
+    background: rgba(0, 0, 0, 0.3); color: #fff; font-size: 1rem;
+    font-family: inherit; resize: vertical;
+  }
+  input:focus, textarea:focus { outline: none; border-color: #a0d8ff; }
+  textarea { min-height: 80px; }
+  button {
+    padding: 12px 24px; border: none; border-radius: 50px; cursor: pointer;
+    font-weight: bold; font-family: inherit; font-size: 1rem;
+    background: linear-gradient(135deg, #4a90e2, #a0d8ff);
+    color: #fff; transition: transform 0.2s;
+  }
+  button:hover { transform: translateY(-2px); }
+  button.danger { background: linear-gradient(135deg, #e24a4a, #ffa0a0); }
+  button.small { padding: 6px 14px; font-size: 0.85rem; }
+
+  .question-list { list-style: none; margin-top: 20px; }
+  .question-item {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(160, 216, 255, 0.2);
+    border-radius: 10px; padding: 15px;
+    margin-bottom: 10px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .question-text { flex: 1; line-height: 1.5; word-break: break-word; }
+  .stat {
+    background: rgba(160, 216, 255, 0.1);
+    padding: 10px 15px; border-radius: 8px;
+    margin-bottom: 15px; font-size: 0.9rem;
+  }
+  .alert {
+    padding: 12px 16px; border-radius: 8px; margin-bottom: 15px;
+    background: rgba(255, 215, 0, 0.15); border: 1px solid #ffd700;
+    font-size: 0.85rem; line-height: 1.6;
+  }
+  .error { color: #ffa0a0; font-size: 0.85rem; margin-top: 8px; }
+  .success { color: #a0ffa0; font-size: 0.85rem; margin-top: 8px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px; }
+  #login-section, #admin-section { display: none; }
+  #login-section.active, #admin-section.active { display: block; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🌟 問いガチャ 管理画面</h1>
+  <p class="subtitle">― 宇宙系（星）― 編集用</p>
+
+  <!-- ログイン画面 -->
+  <div id="login-section" class="active">
+    <div class="login-box">
+      <div class="form-group">
+        <label for="pw">管理者パスワード</label>
+        <input type="password" id="pw" placeholder="パスワードを入力">
+        <div class="error" id="login-error" style="display:none;">パスワードが違います</div>
+      </div>
+      <button id="btn-login">ログイン</button>
+      <div class="alert" style="margin-top: 20px;">
+        <strong>初期パスワード:</strong> <code>admin1234</code><br>
+        ログイン後、下のフォームから変更できます。<br>
+        ※パスワードはお使いのブラウザにのみ保存されます。
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理画面 -->
+  <div id="admin-section">
+    <div class="admin-box">
+      <h2 style="margin-bottom: 15px;">📝 問いを追加</h2>
+      <div class="form-group">
+        <label for="new-q">新しい問い（複数行で複数追加）</label>
+        <textarea id="new-q" placeholder="例：もし星に名前を付けられるとしたら、どんな名前にする？"></textarea>
+      </div>
+      <button id="btn-add">追加する</button>
+      <div class="success" id="add-success" style="display:none;"></div>
+    </div>
+
+    <div class="admin-box">
+      <h2 style="margin-bottom: 15px;">📋 登録済みの問い</h2>
+      <div class="stat" id="stat">登録数: 0件</div>
+      <ul class="question-list" id="q-list"></ul>
+      <div class="actions">
+        <button class="danger small" id="btn-clear">全て削除</button>
+        <button class="small" id="btn-export">エクスポート (JSON)</button>
+        <button class="small" id="btn-import">インポート</button>
+        <input type="file" id="file-input" accept=".json" style="display:none;">
+      </div>
+    </div>
+
+    <div class="admin-box">
+      <h2 style="margin-bottom: 15px;">🔑 パスワード変更</h2>
+      <div class="form-group">
+        <label for="new-pw">新しいパスワード</label>
+        <input type="password" id="new-pw" placeholder="4文字以上">
+      </div>
+      <button id="btn-change-pw">変更する</button>
+      <div class="success" id="pw-success" style="display:none;">パスワードを変更しました</div>
+    </div>
+
+    <div class="admin-box">
+      <h2 style="margin-bottom: 15px;">🔗 公開URL</h2>
+      <p style="margin-bottom: 10px; font-size: 0.9rem; color: #a0d8ff;">このURLをみんなにシェアしよう！</p>
+      <input type="text" id="public-url" readonly>
+      <div class="actions">
+        <button class="small" id="btn-copy">URLをコピー</button>
+        <button class="small" id="btn-open">公開ページを開く</button>
+        <button class="danger small" id="btn-logout" style="margin-left:auto;">ログアウト</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  const STORAGE_KEY = 'toi_gacha_questions_v1';
+  const PW_KEY = 'toi_gacha_pw_v1';
+  const SESSION_KEY = 'toi_gacha_session_v1';
+  const DEFAULT_PW = 'admin1234';
+
+  function getPassword() {
+    return localStorage.getItem(PW_KEY) || DEFAULT_PW;
+  }
+  function setPassword(pw) {
+    localStorage.setItem(PW_KEY, pw);
+  }
+
+  function getQuestions() {
+    try {
+      const data = localStorage.getItem(STORAGE_KEY);
+      if (data) {
+        const parsed = JSON.parse(data);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    return [];
+  }
+  function saveQuestions(arr) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+  }
+
+  // ===== ログイン処理 =====
+  const loginSection = document.getElementById('login-section');
+  const adminSection = document.getElementById('admin-section');
+
+  function showLogin() {
+    loginSection.classList.add('active');
+    adminSection.classList.remove('active');
+  }
+  function showAdmin() {
+    loginSection.classList.remove('active');
+    adminSection.classList.add('active');
+    renderList();
+    setPublicUrl();
+  }
+
+  document.getElementById('btn-login').addEventListener('click', () => {
+    const pw = document.getElementById('pw').value;
+    if (pw === getPassword()) {
+      sessionStorage.setItem(SESSION_KEY, '1');
+      showAdmin();
+    } else {
+      document.getElementById('login-error').style.display = 'block';
+    }
+  });
+  document.getElementById('pw').addEventListener('keypress', e => {
+    if (e.key === 'Enter') document.getElementById('btn-login').click();
+  });
+
+  document.getElementById('btn-logout').addEventListener('click', () => {
+    sessionStorage.removeItem(SESSION_KEY);
+    document.getElementById('pw').value = '';
+    showLogin();
+  });
+
+  // セッション確認
+  if (sessionStorage.getItem(SESSION_KEY) === '1') {
+    showAdmin();
+  }
+
+  // ===== 問いリスト描画 =====
+  function renderList() {
+    const list = document.getElementById('q-list');
+    const qs = getQuestions();
+    document.getElementById('stat').textContent = `登録数: ${qs.length}件`;
+    list.innerHTML = '';
+    qs.forEach((q, i) => {
+      const li = document.createElement('li');
+      li.className = 'question-item';
+      const span = document.createElement('span');
+      span.className = 'question-text';
+      span.textContent = `${i + 1}. ${q}`;
+      const editBtn = document.createElement('button');
+      editBtn.className = 'small';
+      editBtn.textContent = '編集';
+      editBtn.onclick = () => {
+        const newText = prompt('問いを編集', q);
+        if (newText !== null && newText.trim()) {
+          const arr = getQuestions();
+          arr[i] = newText.trim();
+          saveQuestions(arr);
+          renderList();
+        }
+      };
+      const delBtn = document.createElement('button');
+      delBtn.className = 'danger small';
+      delBtn.textContent = '削除';
+      delBtn.onclick = () => {
+        if (confirm('削除しますか？')) {
+          const arr = getQuestions();
+          arr.splice(i, 1);
+          saveQuestions(arr);
+          renderList();
+        }
+      };
+      li.appendChild(span);
+      li.appendChild(editBtn);
+      li.appendChild(delBtn);
+      list.appendChild(li);
+    });
+  }
+
+  // ===== 追加 =====
+  document.getElementById('btn-add').addEventListener('click', () => {
+    const text = document.getElementById('new-q').value.trim();
+    if (!text) return;
+    const lines = text.split('\n').map(s => s.trim()).filter(s => s.length > 0);
+    const arr = getQuestions();
+    lines.forEach(l => arr.push(l));
+    saveQuestions(arr);
+    document.getElementById('new-q').value = '';
+    const msg = document.getElementById('add-success');
+    msg.textContent = `${lines.length}件の問いを追加しました`;
+    msg.style.display = 'block';
+    setTimeout(() => msg.style.display = 'none', 2500);
+    renderList();
+  });
+
+  // ===== 全削除 =====
+  document.getElementById('btn-clear').addEventListener('click', () => {
+    if (confirm('全ての問いを削除します。よろしいですか？')) {
+      saveQuestions([]);
+      renderList();
+    }
+  });
+
+  // ===== エクスポート =====
+  document.getElementById('btn-export').addEventListener('click', () => {
+    const data = JSON.stringify(getQuestions(), null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'toi-gacha-questions.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // ===== インポート =====
+  document.getElementById('btn-import').addEventListener('click', () => {
+    document.getElementById('file-input').click();
+  });
+  document.getElementById('file-input').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (Array.isArray(data)) {
+          if (confirm(`${data.length}件をインポートします。既存データに追加しますか？\n（キャンセルで上書き）`)) {
+            const arr = getQuestions();
+            saveQuestions(arr.concat(data.filter(s => typeof s === 'string')));
+          } else {
+            saveQuestions(data.filter(s => typeof s === 'string'));
+          }
+          renderList();
+          alert('インポート完了');
+        } else {
+          alert('JSON形式が正しくありません');
+        }
+      } catch (err) {
+        alert('読み込みエラー: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  // ===== パスワード変更 =====
+  document.getElementById('btn-change-pw').addEventListener('click', () => {
+    const newPw = document.getElementById('new-pw').value;
+    if (newPw.length < 4) {
+      alert('4文字以上で入力してください');
+      return;
+    }
+    setPassword(newPw);
+    document.getElementById('new-pw').value = '';
+    const msg = document.getElementById('pw-success');
+    msg.style.display = 'block';
+    setTimeout(() => msg.style.display = 'none', 2500);
+  });
+
+  // ===== 公開URL =====
+  function setPublicUrl() {
+    const url = window.location.href.replace(/admin\.html.*$/, 'index.html').replace(/\/admin\.html.*$/, '/');
+    let publicUrl = window.location.origin + window.location.pathname.replace(/admin\.html$/, '');
+    if (!publicUrl.endsWith('/')) publicUrl += '/';
+    document.getElementById('public-url').value = publicUrl;
+  }
+  document.getElementById('btn-copy').addEventListener('click', () => {
+    const input = document.getElementById('public-url');
+    input.select();
+    document.execCommand('copy');
+    alert('URLをコピーしました');
+  });
+  document.getElementById('btn-open').addEventListener('click', () => {
+    window.open(document.getElementById('public-url').value, '_blank');
+  });
+})();
+</script>
+
+</body>
+</html>
